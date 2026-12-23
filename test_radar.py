@@ -187,6 +187,10 @@ class Rerun(unittest.TestCase):
             self.assertEqual(R.read_csv(os.path.join(d, n))[0]["socials"], "X: https://x.com/f", n)
         with mock.patch.object(A, "OUT", d):
             self.assertIn(b'"socials": "X: https://x.com/f"', A.view_list())
+            page = A.view_list()
+        self.assertIn(b'<select id="srt"', page)
+        for v in (b"rank", b"new", b"aum", b"name"):
+            self.assertIn(b'<option value="%s">' % v, page)
 
 
 class App(unittest.TestCase):

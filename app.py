@@ -165,6 +165,7 @@ h1{font:600 24px/32px Geist,sans-serif;letter-spacing:-.02em}
 .sbox{order:2;display:flex;align-items:center;gap:8px;width:220px;max-width:100%;height:36px;padding:0 12px;border-radius:8px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);color:var(--faint)}
 .sbox input{flex:1;min-width:0;height:34px;border:0;outline:0;padding:0;background:transparent;color:var(--ink)}
 .sbox input::placeholder{color:var(--faint)}
+.sbox select{height:34px;border:0;outline:0;padding:0;background:transparent;color:var(--ink);font:500 14px/20px Geist,sans-serif;cursor:pointer}
 .tabs{order:1;display:flex;gap:6px;flex-wrap:wrap}
 .tab{height:36px;padding:0 12px;border:0;border-radius:8px;display:inline-flex;align-items:center;gap:6px;background:var(--card);color:var(--ink);font:500 14px/20px Geist,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--edge)}
 .tab[aria-pressed=true]{font-weight:600;box-shadow:inset 0 0 0 1px var(--muted)}
@@ -375,7 +376,7 @@ const toast=(m,bad)=>{const t=$('toast');t.innerHTML=ic(bad?'info':'check')+esc(
 """
 
 LIST_JS = r"""
-const D=window.__DATA__;let rows=D.rows,sel=-1,f='all',q='',open=false;
+const D=window.__DATA__;let rows=D.rows,sel=-1,f='all',q='',srt='rank',open=false;
 const flt={all:r=>1,breakaway:r=>r.breakaway==='True',sec:r=>r.regulator==='SEC',state:r=>(r.regulator||'').startsWith('STATE'),todo:r=>!r.status||r.status==='new'};
 const TABS=[['all','All'],['breakaway','Breakaway'],['sec','SEC'],['state','State'],['todo','To contact']];
 const OP=[1,.82,.64,.48,.34,.22];
@@ -394,7 +395,8 @@ const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 function why(r){return cap((r.why_they_fit||'').replace(/registered (\d{4}-\d\d-\d\d)/,(m,d)=>{const x=dparse(d);if(!x)return m;const n=Math.round((new Date().setHours(0,0,0,0)-x)/864e5);return n<=0?'registered today':'registered '+n+' day'+(n===1?'':'s')+' ago'}).replace(/; /g,' · '))}
 function lead(r){const m=(r.why_they_fit||'').split('; ').find(s=>/^left /i.test(s));if(m)return ['swap',cap(m)];
  if(r.breakaway==='True'&&r.prior_firm)return ['swap','Left '+r.prior_firm];return ['target',cap((r.why_they_fit||'').split('; ')[0])||'No standout signal yet']}
-function view(){return rows.filter(r=>flt[f](r)&&(!q||(r.name+' '+r.founder_name+' '+r.city+' '+r.state).toLowerCase().includes(q)))}
+const rk=(a,b)=>(+a.rank||1e9)-(+b.rank||1e9),SORTS={rank:rk,new:(a,b)=>(b.reg_date||'').localeCompare(a.reg_date||'')||rk(a,b),aum:(a,b)=>(+b.aum||0)-(+a.aum||0)||rk(a,b),name:(a,b)=>(a.name||'').localeCompare(b.name||'')};
+function view(){return rows.filter(r=>flt[f](r)&&(!q||(r.name+' '+r.founder_name+' '+r.city+' '+r.state).toLowerCase().includes(q))).sort(SORTS[srt])}
 function tabs(){$('tabs').innerHTML=TABS.map(([k,l])=>`<button type="button" class="tab" data-f="${k}" aria-pressed="${k===f}">${l}<em>${rows.filter(flt[k]).length}</em></button>`).join('')}
 function head(){const c=rows.filter(r=>r.status==='contacted').length;$('sumln').innerHTML=`${rows.filter(r=>r.draft_body).length} drafts ready · ${c} contacted`+(D.days?`<span class="f"> · registered in the last ${D.days} days</span>`:'')}
 function render(){const v=view();
@@ -450,6 +452,7 @@ $('rows').addEventListener('keydown',e=>{const t=e.target.closest('.lrow[data-i]
  if(e.key==='Enter'||e.key===' '){e.preventDefault();open_(+t.dataset.i)}else if(e.key==='ArrowDown'&&t.nextElementSibling){e.preventDefault();t.nextElementSibling.focus()}else if(e.key==='ArrowUp'&&t.previousElementSibling){e.preventDefault();t.previousElementSibling.focus()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close_();if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}});
 $('q').oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
+$('srt').onchange=e=>{srt=e.target.value;render()};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){f=b.dataset.f;tabs();render()}});
 tabs();head();render();
 const h0=location.hash.slice(1);if(h0){const i=rows.findIndex(r=>r.crd===h0);if(i>=0)open_(i)}
@@ -539,7 +542,9 @@ def view_list():
     cfg = json.load(open(CFG))
     body = ('<section class="lst"><div class="ph"><div><h1><span id="cnt">%d</span> new firms</h1><p class="sub" id="sumln"></p></div>'
             '<a class="bs" href="/export">%s Export CSV</a></div>'
-            '<div class="bar2"><label class="sbox">%s<input id="q" type="search" aria-label="Search" placeholder="Firm, founder or city"></label>'
+            '<div class="bar2"><div style="order:2;display:flex;gap:12px;flex-wrap:wrap"><label class="sbox">%s<input id="q" type="search" aria-label="Search" placeholder="Firm, founder or city"></label>'
+            '<label class="sbox" style="width:auto">Sort<select id="srt" aria-label="Sort by"><option value="rank">Rank</option>'
+            '<option value="new">Newest registered</option><option value="aum">AUM</option><option value="name">Name</option></select></label></div>'
             '<div class="tabs" id="tabs" role="group" aria-label="Show"></div></div><div class="list" id="rows"></div></section>'
             '<aside class="panel" id="panel" aria-label="Firm" hidden></aside>' % (len(rs), svg("download"), svg("search")))
     data = {"rows": rs, "weights": cfg["weights"], "draftN": cfg["draft_top_n"], "days": last_days[0],
