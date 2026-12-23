@@ -11,6 +11,8 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import date
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -93,6 +95,20 @@ def stats():
     return {"fetch": len(cand), "raw": sum(len(read_csv(f)) for f in raws) if raws else 0,
             "ranked": len(rk), "drafts": sum(1 for r in rk if r.get("draft_body")),
             "sites": sum(1 for r in enr if r.get("website") or r.get("niche")), "last": last}
+
+
+def fresh_rows(rs, today, days=7):
+    """Firms registered in the `days` days up to and including `today`, newest first: [(days_ago, row)]."""
+    out = []
+    for r in rs:
+        try:
+            n = (today - date.fromisoformat((r.get("reg_date") or "")[:10])).days
+        except ValueError:
+            continue
+        if 0 <= n < days:
+            out.append((n, r))
+    num = lambda v: float(v) if re.fullmatch(r"-?\d+(\.\d+)?", v or "") else 0.0
+    return sorted(out, key=lambda x: (x[0], -num(x[1].get("score"))))
 
 
 def jdump(o):
@@ -449,6 +465,9 @@ $('rows').addEventListener('click',e=>{const t=e.target.closest('.lrow[data-i]')
 $('rows').addEventListener('keydown',e=>{const t=e.target.closest('.lrow[data-i]');if(!t)return;
  if(e.key==='Enter'||e.key===' '){e.preventDefault();open_(+t.dataset.i)}else if(e.key==='ArrowDown'&&t.nextElementSibling){e.preventDefault();t.nextElementSibling.focus()}else if(e.key==='ArrowUp'&&t.previousElementSibling){e.preventDefault();t.previousElementSibling.focus()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close_();if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}});
+const fresh=t=>{const i=t?rows.findIndex(r=>r.crd===t.dataset.crd):-1;if(i>=0)open_(i)};
+$('fresh')&&$('fresh').addEventListener('click',e=>fresh(e.target.closest('.lrow[data-crd]')));
+$('fresh')&&$('fresh').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest('.lrow[data-crd]');if(t){e.preventDefault();fresh(t)}}});
 $('q').oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){f=b.dataset.f;tabs();render()}});
 tabs();head();render();
@@ -530,6 +549,29 @@ def page(title, active, body, script="", data=None, cls=""):
 
 
 # ----------------------------------------------------------------------------- views
+def fresh_html(rs, today, days=7, top=5):
+    """'New this week' card on the Ranked page. Rows reuse .lrow and open the same firm panel by CRD."""
+    fr = fresh_rows(rs, today, days)
+    e = lambda v: escape(str(v or ""))
+    when = lambda n: "Today" if n == 0 else "%d day%s ago" % (n, "" if n == 1 else "s")
+    def item(n, r):
+        d = date.fromisoformat(r["reg_date"][:10])
+        reg = "Registered %s %d%s" % (d.strftime("%b"), d.day, "" if d.year == today.year else ", %d" % d.year)
+        sub = " · ".join(x for x in (", ".join(x for x in (r.get("city"), r.get("state")) if x), reg) if x)
+        chips = (('<span class="cp ok" title="Founder left a large broker-dealer">Breakaway</span>' if r.get("breakaway") == "True" else "")
+                 + ('<span class="cp w" title="CRD number looks older than the registration date">Older</span>' if r.get("maybe_not_new") == "True" else ""))
+        return ('<div class="lrow" role="button" tabindex="0" data-crd="%s"><i></i><span class="rk">%s</span>'
+                '<span class="nm"><b>%s</b><span>%s</span></span><span class="hm">%s</span><span class="fig sc">%s</span>'
+                '<span class="hm"><span class="cp">%s</span></span></div>' % (e(r.get("crd")), e(r.get("rank")), e(r.get("name")), e(sub), chips, e(r.get("score")), when(n)))
+    if fr:
+        note = "%d in the last %d days%s" % (len(fr), days, " · newest %d shown" % top if len(fr) > top else "")
+        inner = '<div class="list" id="fresh">%s</div>' % "".join(item(n, r) for n, r in fr[:top])
+    else:
+        note, inner = "", '<p style="color:var(--faint)">No new registered RIAs in the last %d days</p>' % days
+    return ('<section class="pcard" aria-label="New this week"><div class="lh">%s<h2>New this week</h2><span>%s</span></div>%s</section>'
+            % (svg("bolt"), note, inner))
+
+
 def view_list():
     rs = read_csv("05_ranked_with_drafts.csv")
     if not rs:
@@ -540,8 +582,8 @@ def view_list():
     body = ('<section class="lst"><div class="ph"><div><h1><span id="cnt">%d</span> new firms</h1><p class="sub" id="sumln"></p></div>'
             '<a class="bs" href="/export">%s Export CSV</a></div>'
             '<div class="bar2"><label class="sbox">%s<input id="q" type="search" aria-label="Search" placeholder="Firm, founder or city"></label>'
-            '<div class="tabs" id="tabs" role="group" aria-label="Show"></div></div><div class="list" id="rows"></div></section>'
-            '<aside class="panel" id="panel" aria-label="Firm" hidden></aside>' % (len(rs), svg("download"), svg("search")))
+            '<div class="tabs" id="tabs" role="group" aria-label="Show"></div></div>%s<div class="list" id="rows"></div></section>'
+            '<aside class="panel" id="panel" aria-label="Firm" hidden></aside>' % (len(rs), svg("download"), svg("search"), fresh_html(rs, date.today())))
     data = {"rows": rs, "weights": cfg["weights"], "draftN": cfg["draft_top_n"], "days": last_days[0],
             "pravarEmpty": not (cfg.get("pravar_one_liner") or "").strip()}
     return page("Ranked", "list", body, LIST_JS, data, "fl")

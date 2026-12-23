@@ -261,6 +261,20 @@ class App(unittest.TestCase):
         self.assertEqual((c["sender_name"], c["pravar_one_liner"], c["preferred_custodians"]), (sender, "", []))
 
 
+    def test_new_this_week_lists_last_7_days_newest_first(self):
+        today = date(2026, 12, 23)
+        day = lambda n: (today - timedelta(days=n)).isoformat()
+        rs = [{"crd": "1", "name": "Week Old", "reg_date": day(7), "score": "90"}, {"crd": "2", "name": "Six", "reg_date": day(6), "score": "40"},
+              {"crd": "3", "name": "Today Lo", "reg_date": day(0), "score": "50"}, {"crd": "4", "name": "Today Hi", "reg_date": day(0), "score": "70"},
+              {"crd": "5", "name": "Future", "reg_date": day(-1), "score": "99"}, {"crd": "6", "name": "No date", "reg_date": "", "score": ""}]
+        self.assertEqual([(n, r["crd"]) for n, r in A.fresh_rows(rs, today)], [(0, "4"), (0, "3"), (6, "2")])
+        html = A.fresh_html(rs, today)
+        self.assertIn('data-crd="4"', html)
+        self.assertIn("6 days ago", html)
+        self.assertNotIn("No new registered RIAs", html)
+        self.assertIn("No new registered RIAs in the last 7 days", A.fresh_html(rs, today + timedelta(days=30)))
+        self.assertIn("No new registered RIAs in the last 7 days", A.fresh_html([], today))
+
     def test_cross_origin_post_refused(self):
         with mock.patch.object(A, "run_job", lambda n, c: True):
             own = "http://localhost:%d" % self.srv.server_address[1]
