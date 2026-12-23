@@ -235,6 +235,7 @@ h1{font:600 24px/32px Geist,sans-serif;letter-spacing:-.02em}
 .warn{margin:10px 14px 0;display:flex;align-items:center;gap:8px;font:500 13px/20px Geist,sans-serif;color:var(--warnInk)}.warn span{flex:1}
 .fres{margin:0 14px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fres:empty{display:none}.fres .nt{font-size:13px;line-height:20px;color:var(--faint)}
 .mbox .fe{width:32px;height:32px;margin-right:-8px}
+.socs{display:flex;gap:6px;flex-wrap:wrap}.tag.soc{height:28px;gap:6px;background:var(--sunken);color:var(--ink);text-decoration:none}.tag.soc:hover{background:var(--quiet);color:var(--accentText)}
 .menu{position:absolute;right:12px;top:52px;z-index:6;min-width:200px;padding:6px;border-radius:12px;background:var(--card);box-shadow:var(--float);display:flex;flex-direction:column}
 .menu a{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:8px;color:var(--ink);font-weight:500}.menu a:hover{background:var(--sunken)}.menu a span{color:var(--faint);font-weight:400}
 .panel{position:relative}
@@ -417,10 +418,11 @@ function open_(i){sel=i;history.replaceState(null,'','#'+rows[i].crd);const r=ro
  const nx=r.status==='contacted';
  const pn=$('panel');
  pn.hidden=false;pn.innerHTML=`<div class="ptop"><button type="button" class="ib" id="pv" aria-label="Previous firm">${ic('prev')}</button><span class="pcount">${pos<0?'–':pos+1} of ${v.length}</span><button type="button" class="ib" id="pn" aria-label="Next firm">${ic('chev')}</button><span class="sp"></span>
-  ${soc.length?`<button type="button" class="ib" id="so" aria-label="Socials" title="Socials" aria-expanded="false">${ic('link')}</button><div class="menu" id="somenu" hidden>${soc.map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener" title="${esc(x[1])}">${ic(I[x[0]]?x[0]:'link')}${esc(x[0])}</a>`).join('')}</div>`:''}${site?`<a class="ib" href="${esc(site)}" target="_blank" rel="noopener" aria-label="Website" title="Website">${ic('globe')}</a>`:''}${li?`<a class="ib" href="${esc(li)}" target="_blank" rel="noopener" aria-label="Search on LinkedIn" title="Search on LinkedIn">${ic('linkedin')}</a>`:''}<i class="vsep"></i><button type="button" class="ib" id="x" aria-label="Close">${ic('x')}</button></div>
+  ${site?`<a class="ib" href="${esc(site)}" target="_blank" rel="noopener" aria-label="Website" title="Website">${ic('globe')}</a>`:''}${li?`<a class="ib" href="${esc(li)}" target="_blank" rel="noopener" aria-label="Search on LinkedIn" title="Search on LinkedIn">${ic('linkedin')}</a>`:''}<i class="vsep"></i><button type="button" class="ib" id="x" aria-label="Close">${ic('x')}</button></div>
   <div class="pbody"><div class="phd"><div><h2>${esc(r.name)}</h2><p class="place">${esc([r.city,r.state].filter(Boolean).join(', '))} · ${(r.regulator||'').startsWith('STATE')?'State':'SEC'}-registered<span id="ptag">${tagH(r)}</span></p></div>
   <div class="big"><span class="fig">${esc(r.score)}</span><span>out of 100</span></div></div>
   <p class="lead"><span class="ic">${ic(ld[0])}</span>${esc(ld[1])}</p>
+  ${soc.length?`<div class="socs">${soc.map(x=>`<a class="tag soc" href="${esc(x[1])}" target="_blank" rel="noopener" title="${esc(x[1])}">${ic(I[x[0].toLowerCase()]?x[0].toLowerCase():(I[x[0]]?x[0]:'link'),14)}${esc(x[0])}</a>`).join('')}</div>`:''}
   <dl class="facts"><div><dt>Team</dt><dd>${n>0?n+(n===1?' person':' people'):'—'}</dd></div><div><dt>AUM</dt><dd style="color:${+r.aum>0?'var(--ink)':'var(--faint)'}">${+r.aum>0?money(r.aum):'None yet'}</dd></div><div><dt>Registered</dt><dd>${esc(dfmt(r.reg_date))}</dd></div></dl>
   ${parts}
   <div class="fnd"><span class="av">${esc(ini)}</span><div><div style="font-weight:500;color:${r.founder_name?'var(--ink)':'var(--faint)'}">${esc(r.founder_name||'Founder not in the feed')}</div><div class="ph2">${esc(r.phone)}</div></div>${r.maybe_not_new==='True'?'<span class="cp w" title="CRD number looks older than the registration date">Older</span>':''}</div></div>
@@ -430,7 +432,6 @@ function open_(i){sel=i;history.replaceState(null,'','#'+rows[i].crd);const r=ro
   <label><span>Subject</span><input id="su" class="sj" type="text" value="${esc(r.draft_subject)}"></label><textarea id="bo" aria-label="Email" rows="8" placeholder="${r.draft_body?'':'No draft outside the top '+D.draftN}">${esc(r.draft_body)}</textarea></div>
   ${D.pravarEmpty?`<p class="warn">${ic('alert')}<span>Pravar line is a placeholder</span><a href="/settings">Add it</a></p>`:''}</div>
   <div class="pfoot"><button type="button" class="bq" id="left">${r.status==='skip'||nx?'Mark as new':'Skip'}</button><span class="sp"></span><button type="button" class="sec" id="sv">Save</button><button type="button" class="bp" id="main">${nx?'Next firm':'Mark contacted'}${ic('chev')}</button></div>`;
- $('so')&&($('so').onclick=e=>{e.stopPropagation();const m=$('somenu');m.hidden=!m.hidden;$('so').setAttribute('aria-expanded',!m.hidden)});
  $('fe').onclick=async()=>{const b=$('fe');b.disabled=true;try{const j=await (await fetch('/find_email',{method:'POST',body:new URLSearchParams({crd:r.crd})})).json();
   $('fr').innerHTML=j.found&&j.found.length?j.found.map(x=>`<button type="button" class="cp ${x.kind==='generic'?'':'ok'}" data-e="${esc(x.email)}" data-s="${esc(x.source)}" title="${esc(x.source)}">${esc(x.email)}</button>`).join(''):`<span class="nt">${j.site?'None published on their site':'No website on file'}</span>`;
   }catch(e){toast('Lookup failed',1)}b.disabled=false};
@@ -447,8 +448,7 @@ function close_(){if(sel<0)return;const i=sel;sel=-1;history.replaceState(null,'
 $('rows').addEventListener('click',e=>{const t=e.target.closest('.lrow[data-i]');if(t)open_(+t.dataset.i)});
 $('rows').addEventListener('keydown',e=>{const t=e.target.closest('.lrow[data-i]');if(!t)return;
  if(e.key==='Enter'||e.key===' '){e.preventDefault();open_(+t.dataset.i)}else if(e.key==='ArrowDown'&&t.nextElementSibling){e.preventDefault();t.nextElementSibling.focus()}else if(e.key==='ArrowUp'&&t.previousElementSibling){e.preventDefault();t.previousElementSibling.focus()}});
-document.addEventListener('click',e=>{const m=$('somenu');if(m&&!m.hidden&&!e.target.closest('#somenu')){m.hidden=true;$('so').setAttribute('aria-expanded','false')}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=$('somenu');if(m&&!m.hidden){m.hidden=true;return}close_()}if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close_();if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('q').focus()}});
 $('q').oninput=e=>{q=e.target.value.toLowerCase().trim();render()};
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){f=b.dataset.f;tabs();render()}});
 tabs();head();render();
